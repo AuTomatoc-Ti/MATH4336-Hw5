@@ -15,9 +15,14 @@ def centered_fourier_spectrum(image_array: np.ndarray) -> tuple[np.ndarray, np.n
 
 
 def average_from_centered_spectrum(dft_centered: np.ndarray) -> float:
-    """Compute image average from centered spectrum using the DC term."""
+    """Compute average from centered spectrum using MATLAB-equivalent DC index."""
     m, n = dft_centered.shape
-    dc_value = dft_centered[m // 2, n // 2]
+
+    # MATLAB after fftshift uses center index floor(size/2)+1 (1-based).
+    # The equivalent 0-based Python index is floor(size/2), i.e., size//2.
+    center_row = m // 2
+    center_col = n // 2
+    dc_value = dft_centered[center_row, center_col]
     return float(np.real(dc_value) / (m * n))
 
 
@@ -27,20 +32,23 @@ def main() -> None:
         raise FileNotFoundError(f"Cannot find input image: {image_path}")
 
     image = Image.open(image_path).convert("L")
-    img = np.array(image, dtype=np.float64)
+    # MATLAB im2double-equivalent grayscale intensity in [0, 1].
+    img = np.array(image, dtype=np.float64) / 255.0
 
     dft_centered, spectrum = centered_fourier_spectrum(img)
 
     avg_from_spectrum = average_from_centered_spectrum(dft_centered)
     avg_direct = float(np.mean(img))
+    avg_255 = avg_from_spectrum * 255.0
 
     print("Part (b): Centered Fourier spectrum computed with fft2 + fftshift.")
-    print("Part (d): Average value from spectrum (DC/(M*N)):", avg_from_spectrum)
-    print("Check with direct spatial average:", avg_direct)
+    print("Part (d): Average from centered spectrum (MATLAB im2double scale [0,1]):", avg_from_spectrum)
+    print("Check with direct spatial average [0,1]:", avg_direct)
+    print("Equivalent average on 8-bit grayscale scale [0,255]:", avg_255)
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 5))
     axes[0].imshow(img, cmap="gray")
-    axes[0].set_title("Input image: Fig5.26(a)")
+    axes[0].set_title("Input image: Fig5.26(a) (scaled to [0,1])")
     axes[0].axis("off")
 
     axes[1].imshow(spectrum, cmap="gray")
